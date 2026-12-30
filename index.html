@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEDA ERP — Demo</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2328;--muted:#5d6670;--line:#ddd8cc;--accent:#8a3b12;--ok:#146c2e;--bad:#a4161a;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161412;--card:#1f1c19;--ink:#f1ece4;--muted:#b3aa9d;--line:#3a352f;--accent:#e8a070;--ok:#6fd08a;--bad:#ff8a8d;--warn:#f0c060}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-block-end:1px solid var(--line);padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+h1{font-size:1.1rem;margin:0}nav{display:flex;flex-wrap:wrap;gap:.25rem}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.4rem .8rem;cursor:pointer;min-height:40px}
+button.on,button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.banner{background:#fff3cd;color:#4d3b00;padding:.5rem 1rem;font-size:.9rem;border-block-end:1px solid #e6d28a}
+main{max-width:1000px;margin:0 auto;padding:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin-block-end:1rem}
+h2{font-size:1.05rem;margin:.1rem 0 .6rem}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:.4rem .5rem;border-block-end:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem}
+.kpi b{display:block;font-size:1.6rem}.muted{color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem;min-height:40px}
+.msg{padding:.6rem .8rem;border-radius:8px;margin-block:.6rem;border:1px solid var(--line);font-weight:600}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.pill{display:inline-block;border:1px solid currentColor;border-radius:99px;padding:0 .6rem;font-size:.85rem}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+ol.tl{border-inline-start:2px solid var(--line);padding-inline-start:1.2rem;margin:.5rem 0;list-style:none}ol.tl li{margin-block:.6rem}
+code{background:var(--bg);padding:0 .3rem;border-radius:4px;direction:ltr;unicode-bidi:isolate}
+.bar{height:14px;background:var(--accent);border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <nav id="nav" aria-label="main"></nav>
+  <div class="row"><button id="lang"></button><button id="reset"></button></div>
+</header>
+<div class="banner" id="banner" role="note"></div>
+<main id="view" tabindex="-1"></main>
+<script>
+const KEY="seda-demo-v1";
+let lang=localStorage.getItem("seda-lang")||"ar";
+const L=(ar,en)=>lang==="ar"?ar:en;
+const today=()=>new Date().toISOString().slice(0,10);
+function fresh(){return{
+ items:{ "YARN-RED":{ar:"خيط صوف أحمر",en:"Red wool yarn",uom:"kg"},"YARN-BLUE":{ar:"خيط صوف أزرق",en:"Blue wool yarn",uom:"kg"},"RUG-CLASSIC":{ar:"سجادة كلاسيك 2×3",en:"Classic rug 2×3",uom:"pc"}},
+ places:{"A-01":{ar:"رف A-01",en:"Shelf A-01"},"A-02":{ar:"رف A-02",en:"Shelf A-02"},"B-01":{ar:"منطقة الجاهز B-01",en:"Finished goods B-01"},"X-01":{ar:"مستودع آخر X-01",en:"Other warehouse X-01"}},
+ lots:{
+  "LOT-YR-001":{item:"YARN-RED",place:"A-01",qty:500,state:"available",expires:"2028-01-01",supplier:"شركة الخيوط الذهبية / Golden Yarns",ev:[{t:"received",d:"2026-12-01",ref:"GR-0001",q:500}]},
+  "LOT-YB-001":{item:"YARN-BLUE",place:"A-02",qty:300,state:"hold",expires:"2028-01-01",supplier:"شركة الخيوط الذهبية / Golden Yarns",ev:[{t:"received",d:"2026-12-03",ref:"GR-0002",q:300},{t:"hold",d:"2026-12-04",ref:"QI-0001"}]},
+  "LOT-YR-OLD":{item:"YARN-RED",place:"A-01",qty:40,state:"available",expires:"2026-06-30",supplier:"شركة الخيوط الذهبية / Golden Yarns",ev:[{t:"received",d:"2026-01-10",ref:"GR-0000",q:40}]}},
+ po:{no:"PO-0001",item:"YARN-RED",ordered:200,received:0},
+ mo:{no:"MO-0001",item:"RUG-CLASSIC",qty:2,made:0,needs:{"YARN-RED":20},issued:{"YARN-RED":0},issuedLots:[]},
+ so:{no:"SO-0001",customer:"معرض النور / Al-Nour Gallery",item:"RUG-CLASSIC",qty:2,delivered:0,deliveries:[]},
+ seq:{lot:1,rug:0}
+};}
+let S=JSON.parse(localStorage.getItem(KEY)||"null")||fresh();
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const nm=c=>S.items[c]?S.items[c][lang]:c;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const expired=l=>l.expires<today();
+const stockOf=c=>Object.values(S.lots).filter(l=>l.item===c).reduce((a,l)=>a+l.qty,0);
+let tab="home",msg=null,recv={mat:null,place:null},mode={floor:null};
+const TABS=[["home",L("الرئيسية","Home")],["stock",L("المخزون","Stock")],["lookup",L("مسح وبحث","Scan")],["receive",L("استلام","Receive")],["floor",L("أرضية المصنع","Shop floor")],["pick",L("تسليم للزبون","Deliver")],["trace",L("التتبع","Trace")]];
+function chrome(){
+ document.documentElement.lang=lang;document.documentElement.dir="rtl";
+ document.getElementById("title").textContent=L("نظام سيدا — نسخة تجريبية","SEDA ERP — Demo");
+ document.getElementById("banner").textContent=L("هاي نسخة تجريبية ببيانات وهمية وبتشتغل بمتصفحك فقط. ما في تسجيل دخول وما في اتصال بأي قاعدة بيانات، وكل شي بينحفظ على جهازك.","A demo with made-up data that runs only in your browser. No sign-in, no database; everything is kept on your device.");
+ document.getElementById("lang").textContent=lang==="ar"?"English":"عربي";
+ document.getElementById("reset").textContent=L("إعادة البيانات","Reset data");
+ document.getElementById("nav").innerHTML=TABS.map(([k,v])=>`<button data-t="${k}" class="${tab===k?"on":""}" ${tab===k?'aria-current="page"':""}>${v}</button>`).join("");
+}
+function show(){chrome();const v=document.getElementById("view");v.innerHTML=VIEWS[tab]();bind();}
+const flash=(ok,text)=>{msg={ok,text};show();const m=document.getElementById("m");if(m)m.focus&&0;};
+const M=()=>msg?`<div class="msg ${msg.ok?"ok":"bad"}" role="status">${msg.ok?"✔ ":"✖ "}${esc(msg.text)}</div>`:"";
+const scanBox=(ph,id="code")=>`<form class="row" data-form="scan"><label class="muted" for="${id}">${L("امسح أو اكتب كود","Scan or type a code")}</label><input id="${id}" autocomplete="off" dir="ltr" placeholder="${ph}"><input id="qty" type="number" min="1" step="1" value="10" dir="ltr" aria-label="${L("الكمية","Quantity")}" style="width:6rem"><button class="primary">${L("تأكيد","Confirm")}</button></form>`;
+const chips=a=>a.map(c=>`<button type="button" data-chip="${c}"><code>${c}</code></button>`).join(" ");
+function resolve(t){t=t.trim().toUpperCase();
+ if(S.items[t])return{k:"item",c:t};if(S.lots[t])return{k:"lot",c:t};if(S.places[t])return{k:"place",c:t};
+ for(const d of [S.po,S.mo,S.so])if(d.no===t)return{k:"doc",c:t};return null;}
+function lotProblem(id){const l=S.lots[id];if(l.state!=="available")return L(`اللوط ${id} موقوف لحد الفحص.`,`Lot ${id} is on hold.`);if(expired(l))return L(`اللوط ${id} منتهي الصلاحية.`,`Lot ${id} has expired.`);return null;}
+const VIEWS={
+home(){const b=S.mo,s=S.so,p=S.po;const days=[12,18,9,22,15,28,20];const mx=Math.max(...days);
+ return `<h2>${L("نظرة عامة","Overview")}</h2><div class="grid">
+ <div class="card kpi"><span class="muted">${L("خيط أحمر بالمخزون","Red yarn in stock")}</span><b>${stockOf("YARN-RED")} kg</b></div>
+ <div class="card kpi"><span class="muted">${L("إنتاج أمر "+b.no,"Output of "+b.no)}</span><b>${b.made} / ${b.qty}</b></div>
+ <div class="card kpi"><span class="muted">${L("مسلّم من "+s.no,"Delivered of "+s.no)}</span><b>${s.delivered} / ${s.qty}</b></div>
+ <div class="card kpi"><span class="muted">${L("مستلم من "+p.no,"Received of "+p.no)}</span><b>${p.received} / ${p.ordered}</b></div></div>
+ <div class="card"><h2>${L("الإنتاج آخر 7 أيام (مثال)","Output, last 7 days (sample)")}</h2><div class="row" style="align-items:end;height:120px" role="img" aria-label="${L("رسم أعمدة للإنتاج","Bar chart of output")}">${days.map(d=>`<div style="flex:1"><div class="bar" style="height:${d/mx*100}px"></div></div>`).join("")}</div></div>
+ <div class="card"><h2>${L("جرّب هالسلسلة","Try this chain")}</h2><ol><li>${L("استلام خيط على أمر الشراء (استلام)","Receive yarn on the purchase order (Receive)")}</li><li>${L("صرف الخيط على أمر الإنتاج وتسجيل السجاجيد الجاهزة (أرضية المصنع)","Issue yarn to the production order and record finished rugs (Shop floor)")}</li><li>${L("تسليم السجاد للزبون (تسليم للزبون)","Deliver the rugs to the customer (Deliver)")}</li><li>${L("شوف مسيرة السجادة من المورد للزبون (التتبع)","See the rug's life from supplier to customer (Trace)")}</li></ol></div>`;},
+stock(){return `<div class="card"><h2>${L("الأصناف","Items")}</h2><table><thead><tr><th>${L("الكود","Code")}</th><th>${L("الاسم","Name")}</th><th>${L("المتوفر","On hand")}</th></tr></thead><tbody>${Object.keys(S.items).map(c=>`<tr><td><code>${c}</code></td><td>${esc(nm(c))}</td><td>${stockOf(c)} ${S.items[c].uom}</td></tr>`).join("")}</tbody></table></div>
+ <div class="card"><h2>${L("اللوطات (دفعات وقطع)","Lots (batches and pieces)")}</h2><table><thead><tr><th>${L("اللوط","Lot")}</th><th>${L("الصنف","Item")}</th><th>${L("المكان","Place")}</th><th>${L("الكمية","Qty")}</th><th>${L("الحالة","State")}</th></tr></thead><tbody>${Object.entries(S.lots).filter(([,l])=>l.qty>0||true).map(([id,l])=>`<tr><td><code>${id}</code></td><td>${esc(nm(l.item))}</td><td><code>${l.place}</code></td><td>${l.qty}</td><td>${stateBadge(l)}</td></tr>`).join("")}</tbody></table></div>`;},
+lookup(){const r=lookupResult;return `<div class="card"><h2>${L("مسح أي كود","Scan any code")}</h2>${scanBox("YARN-RED").replace(/<input id="qty"[^>]*>/,"")}<p class="muted">${chips(["YARN-RED","LOT-YR-001","LOT-YB-001","A-01","PO-0001","MO-0001","SO-0001","NOPE-123"])}</p>${M()}${r||""}</div>`;},
+receive(){const p=S.po;return `<div class="card"><h2>${L("استلام على أمر الشراء","Receive on purchase order")} ${p.no}</h2><p>${L("مطلوب","Ordered")}: <b>${p.ordered}</b> ${nm(p.item)} · ${L("مستلم","Received")}: <b>${p.received}</b></p>
+ <ol><li class="${recv.mat?"ok":""}">${L("1) امسح المادة","1) Scan the material")} ${recv.mat?"✔ "+recv.mat:""}</li><li class="${recv.place?"ok":""}">${L("2) امسح مكان التخزين","2) Scan the storage place")} ${recv.place?"✔ "+recv.place:""}</li><li>${L("3) اكتب الكمية وأكّد","3) Enter the quantity and confirm")}</li></ol>
+ <form class="row" data-form="receive"><input id="code" autocomplete="off" dir="ltr" aria-label="${L("كود","Code")}" placeholder="YARN-RED / A-01"><input id="qty" type="number" min="1" value="50" dir="ltr" aria-label="${L("الكمية","Quantity")}" style="width:6rem"><button class="primary">${L("تأكيد","Confirm")}</button></form>
+ <p class="muted">${chips(["YARN-RED","YARN-BLUE","A-01","X-01"])}</p>${M()}</div>`;},
+floor(){const o=S.mo;const need=Object.entries(o.needs).map(([c,q])=>`${nm(c)}: ${o.issued[c]||0} / ${q}`).join("، ");
+ return `<div class="card"><h2>${o.no} — ${L("أرضية المصنع","Shop floor")}</h2><p>${nm(o.item)} · ${L("المنتج","Made")} <b>${o.made}</b> / ${o.qty}</p><p>${L("المواد","Materials")}: ${need}</p>
+ <p class="muted">${L("امسح لوط مادة لصرفها للأمر، أو امسح مكان تخزين لتسجيل السجاد الجاهز.","Scan a material lot to issue it, or a storage place to record finished rugs.")}</p>
+ <form class="row" data-form="floor"><input id="code" autocomplete="off" dir="ltr" aria-label="${L("كود","Code")}" placeholder="LOT-YR-001 / B-01"><input id="qty" type="number" min="1" value="10" dir="ltr" aria-label="${L("الكمية","Quantity")}" style="width:6rem"><button class="primary">${L("تأكيد","Confirm")}</button></form>
+ <p class="muted">${chips(["LOT-YR-001","LOT-YB-001","LOT-YR-OLD","YARN-BLUE","B-01","X-01"])}</p>${M()}</div>`;},
+pick(){const s=S.so;return `<div class="card"><h2>${s.no} — ${L("تسليم للزبون","Delivery to the customer")}</h2><p>${esc(s.customer)} · ${nm(s.item)} · ${L("مسلّم","Delivered")} <b>${s.delivered}</b> / ${s.qty}</p>
+ <p class="muted">${L("امسح لوط السجادة (من التتبع أو المخزون) وبعدين اكتب الكمية.","Scan the rug's lot (from Stock or Trace), then enter the quantity.")}</p>
+ <form class="row" data-form="pick"><input id="code" autocomplete="off" dir="ltr" aria-label="${L("كود","Code")}" placeholder="LOT-RUG-0001"><input id="qty" type="number" min="1" value="1" dir="ltr" aria-label="${L("الكمية","Quantity")}" style="width:6rem"><button class="primary">${L("تأكيد","Confirm")}</button></form>
+ <p class="muted">${chips(Object.keys(S.lots).filter(i=>S.lots[i].item==="RUG-CLASSIC").concat(["LOT-YR-001"]))}</p>${M()}</div>
+ ${s.deliveries.length?`<div class="card"><h2>${L("سندات التسليم","Delivery notes")}</h2><ul>${s.deliveries.map(d=>`<li><code>${d.no}</code> ${d.lot} ×${d.q}</li>`).join("")}</ul></div>`:""}`;},
+trace(){const rugs=Object.entries(S.lots).filter(([,l])=>l.item==="RUG-CLASSIC");
+ if(!rugs.length)return `<div class="card"><h2>${L("التتبع","Trace")}</h2><p class="muted">${L("ما في سجاد بعد. سجّل إنتاج من أرضية المصنع أول.","No rugs yet. Record output on the shop floor first.")}</p></div>`;
+ return rugs.map(([id,l])=>`<div class="card"><h2>${L("مسيرة اللوط","Life of lot")} <code>${id}</code></h2><ol class="tl">${l.ev.map(e=>`<li><b>${evName(e.t)}</b> <span class="muted">${e.d}</span><br><code>${e.ref||""}</code> ${e.q?("· "+e.q):""} ${e.extra?("· "+esc(e.extra)):""}</li>`).join("")}</ol></div>`).join("");}
+};
+let lookupResult="";
+const evName=t=>({received:L("استلام من المورد","Received from the supplier"),hold:L("موقوف للفحص","Put on hold"),produced:L("إنتاج","Made by production"),used:L("صرف للإنتاج","Used in production"),delivered:L("تسليم للزبون","Delivered to the customer")}[t]||t);
+const stateBadge=l=>{if(expired(l))return `<span class="pill bad">✖ ${L("منتهي","Expired")}</span>`;if(l.state==="hold")return `<span class="pill warn">⏸ ${L("موقوف","On hold")}</span>`;return `<span class="pill ok">✔ ${L("متاح","Available")}</span>`;};
+function card(r,raw){
+ if(!r)return `<div class="msg bad" role="status">✖ ${L("ما في شي بهالكود: ","Nothing has this code: ")}${esc(raw)}</div>`;
+ if(r.k==="item")return `<h3>${esc(nm(r.c))} <code>${r.c}</code></h3><p>${L("المتوفر","On hand")}: <b>${stockOf(r.c)} ${S.items[r.c].uom}</b></p>`;
+ if(r.k==="place")return `<h3>${esc(S.places[r.c][lang])} <code>${r.c}</code></h3><p>${L("فيه","Holds")}: ${Object.entries(S.lots).filter(([,l])=>l.place===r.c&&l.qty>0).map(([i,l])=>`${i} ×${l.qty}`).join("، ")||L("فاضي","empty")}</p>`;
+ if(r.k==="lot"){const l=S.lots[r.c];return `<h3><code>${r.c}</code> ${stateBadge(l)}</h3><p>${esc(nm(l.item))} · ${l.qty} · <code>${l.place}</code><br>${L("المورد","Supplier")}: ${esc(l.supplier||"—")}<br>${L("تنتهي","Expires")}: ${l.expires}</p>`;}
+ const d=[S.po,S.mo,S.so].find(x=>x.no===r.c);return `<h3><code>${d.no}</code></h3><p>${d===S.po?L("أمر شراء","Purchase order"):d===S.mo?L("أمر إنتاج","Production order"):L("أمر بيع","Sales order")}</p>`;}
+function bind(){
+ document.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>{const i=document.getElementById("code");i.value=b.dataset.chip;i.focus();});
+ document.querySelectorAll("[data-form]").forEach(f=>f.onsubmit=e=>{e.preventDefault();const code=f.querySelector("#code").value;const q=+(f.querySelector("#qty")||{value:0}).value;act(f.dataset.form,code,q);});
+}
+function act(kind,raw,q){msg=null;const r=resolve(raw);
+ if(kind==="scan"){lookupResult=`<div class="card" style="margin-block-start:.6rem">${card(r,raw)}</div>`;show();return;}
+ if(!r){flash(false,L("ما في شي بهالكود: ","Nothing has this code: ")+raw);return;}
+ if(kind==="receive"){
+  if(r.k==="item"){if(r.c!==S.po.item){flash(false,L(`مادة غلط: ${r.c} مش على أمر الشراء.`,`Wrong material: ${r.c} is not on the purchase order.`));return;}recv.mat=r.c;flash(true,nm(r.c));return;}
+  if(r.k==="place"){if(r.c==="X-01"){flash(false,L("المكان X-01 مش بمستودع هالاستلام.","The place X-01 is not in this receipt's warehouse."));return;}recv.place=r.c;flash(true,S.places[r.c][lang]);return;}
+  flash(false,L("امسح مادة أو مكان تخزين.","Scan a material or a storage place."));
+  return;}
+ if(kind==="receive"&&0)return;
+}
+const origAct=act;
+act=function(kind,raw,q){
+ if(kind==="receive"){const r=resolve(raw);const confirm=!raw.trim();
+  if(confirm){if(!recv.mat||!recv.place){flash(false,L("امسح المادة والمكان أول.","Scan the material and the place first."));return;}
+   if(!(q>0)){flash(false,L("اكتب كمية صحيحة.","Enter a valid quantity."));return;}
+   if(S.po.received+q>S.po.ordered*1.1){flash(false,L("الكمية بتزيد عن أمر الشراء بأكثر من 10%.","The quantity is more than 10% over the order."));return;}
+   const id="LOT-YR-"+String(++S.seq.lot+1).padStart(3,"0");
+   S.lots[id]={item:S.po.item,place:recv.place,qty:q,state:"available",expires:"2028-06-01",supplier:"شركة الخيوط الذهبية / Golden Yarns",ev:[{t:"received",d:today(),ref:"GR-"+String(100+S.seq.lot),q}]};
+   S.po.received+=q;save();recv={mat:null,place:null};flash(true,L(`انسجّل استلام ${q} باللوط ${id}.`,`Received ${q} as lot ${id}.`));return;}
+  origAct(kind,raw,q);return;}
+ if(kind==="floor"){const r=resolve(raw);if(!r){flash(false,L("ما في شي بهالكود: ","Nothing has this code: ")+raw);return;}const o=S.mo;
+  if(r.k==="place"){if(r.c==="X-01"){flash(false,L("المكان X-01 مش بمستودع هالأمر.","The place X-01 is not in this order's warehouse."));return;}
+   if(!(q>0)){flash(false,L("اكتب كمية صحيحة.","Enter a valid quantity."));return;}
+   if(o.made+q>o.qty){flash(false,L("الكمية بتزيد عن أمر الإنتاج.","More than the production order."));return;}
+   for(let i=0;i<q;i++){const id="LOT-RUG-"+String(++S.seq.rug).padStart(4,"0");S.lots[id]={item:o.item,place:r.c,qty:1,state:"available",expires:"2099-01-01",supplier:"—",ev:[...o.issuedLots.map(l=>({t:"used",d:today(),ref:o.no,extra:L("من اللوط ","from lot ")+l+" · "+(S.lots[l].supplier)})),{t:"produced",d:today(),ref:o.no,q:1}]};}
+   o.made+=q;save();flash(true,L(`انسجّل ${q} سجادة جاهزة بالمكان ${r.c}.`,`Recorded ${q} finished rugs at ${r.c}.`));return;}
+  if(r.k==="lot"||r.k==="item"){const item=r.k==="lot"?S.lots[r.c].item:r.c;
+   if(!(item in o.needs)){flash(false,L(`مادة غلط: ${r.c} مش من مواد الأمر.`,`Wrong material: ${r.c} is not one of the order's materials.`));return;}
+   if(r.k!=="lot"){flash(false,L("امسح لوط المادة مش الصنف.","Scan the material's lot, not the item."));return;}
+   const p=lotProblem(r.c);if(p){flash(false,p);return;}
+   if(!(q>0)||q>S.lots[r.c].qty){flash(false,L("الكمية أكبر من رصيد اللوط.","More than the lot holds."));return;}
+   if((o.issued[item]||0)+q>o.needs[item]){flash(false,L("الكمية بتزيد عن حاجة الأمر.","More than the order needs."));return;}
+   S.lots[r.c].qty-=q;o.issued[item]=(o.issued[item]||0)+q;if(!o.issuedLots.includes(r.c))o.issuedLots.push(r.c);S.lots[r.c].ev.push({t:"used",d:today(),ref:o.no,q});save();flash(true,L(`انصرف ${q} من ${r.c} للأمر ${o.no}.`,`Issued ${q} of ${r.c} to ${o.no}.`));return;}
+  flash(false,L("امسح لوط مادة أو مكان تخزين.","Scan a material lot or a storage place."));return;}
+ if(kind==="pick"){const r=resolve(raw);if(!r){flash(false,L("ما في شي بهالكود: ","Nothing has this code: ")+raw);return;}const s=S.so;
+  if(r.k!=="lot"||S.lots[r.c].item!==s.item){flash(false,L(`مادة غلط: ${r.c} مش على أمر البيع.`,`Wrong item: ${r.c} is not on the sales order.`));return;}
+  const l=S.lots[r.c];if(!(q>0)||q>l.qty){flash(false,L("ما في رصيد كافي بهاللوط.","Not enough stock in this lot."));return;}
+  if(s.delivered+q>s.qty){flash(false,L("الكمية بتزيد عن أمر البيع.","More than the sales order."));return;}
+  l.qty-=q;s.delivered+=q;const no="DN-"+String(s.deliveries.length+1).padStart(4,"0");s.deliveries.push({no,lot:r.c,q});l.ev.push({t:"delivered",d:today(),ref:no,extra:s.customer,q});save();flash(true,L(`تم تسليم ${q} للزبون بسند ${no}.`,`Delivered ${q} on note ${no}.`));return;}
+ origAct(kind,raw,q);
+};
+document.getElementById("nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b){tab=b.dataset.t;msg=null;lookupResult="";show();document.getElementById("view").focus();}};
+document.getElementById("lang").onclick=()=>{lang=lang==="ar"?"en":"ar";localStorage.setItem("seda-lang",lang);show();};
+document.getElementById("reset").onclick=()=>{if(confirm(L("بترجع كل البيانات التجريبية لوضعها الأول. متأكد؟","This puts all demo data back to the start. Sure?"))){S=fresh();save();recv={mat:null,place:null};msg=null;lookupResult="";show();}};
+show();
+</script>
+</body>
+</html>
