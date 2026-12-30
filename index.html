@@ -14,7 +14,6 @@ button,input,select{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.4rem .8rem;cursor:pointer;min-height:40px}
 button.on,button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.banner{background:#fff3cd;color:#4d3b00;padding:.5rem 1rem;font-size:.9rem;border-block-end:1px solid #e6d28a}
 main{max-width:1000px;margin:0 auto;padding:1rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin-block-end:1rem}
 h2{font-size:1.05rem;margin:.1rem 0 .6rem}
@@ -38,7 +37,6 @@ code{background:var(--bg);padding:0 .3rem;border-radius:4px;direction:ltr;unicod
   <nav id="nav" aria-label="main"></nav>
   <div class="row"><button id="lang"></button><button id="reset"></button></div>
 </header>
-<div class="banner" id="banner" role="note"></div>
 <main id="view" tabindex="-1"></main>
 <script>
 const KEY="seda-demo-v1";
@@ -64,11 +62,10 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const expired=l=>l.expires<today();
 const stockOf=c=>Object.values(S.lots).filter(l=>l.item===c).reduce((a,l)=>a+l.qty,0);
 let tab="home",msg=null,recv={mat:null,place:null},mode={floor:null};
-const TABS=[["home",L("الرئيسية","Home")],["stock",L("المخزون","Stock")],["lookup",L("مسح وبحث","Scan")],["receive",L("استلام","Receive")],["floor",L("أرضية المصنع","Shop floor")],["pick",L("تسليم للزبون","Deliver")],["trace",L("التتبع","Trace")]];
+const TABS=[["home",L("الرئيسية","Home")],["catalog",L("إدخال سجاد","Add carpets")],["stock",L("المخزون","Stock")],["lookup",L("مسح وبحث","Scan")],["receive",L("استلام","Receive")],["floor",L("أرضية المصنع","Shop floor")],["pick",L("تسليم للزبون","Deliver")],["trace",L("التتبع","Trace")]];
 function chrome(){
  document.documentElement.lang=lang;document.documentElement.dir="rtl";
  document.getElementById("title").textContent=L("نظام سيدا — نسخة تجريبية","SEDA ERP — Demo");
- document.getElementById("banner").textContent=L("هاي نسخة تجريبية ببيانات وهمية وبتشتغل بمتصفحك فقط. ما في تسجيل دخول وما في اتصال بأي قاعدة بيانات، وكل شي بينحفظ على جهازك.","A demo with made-up data that runs only in your browser. No sign-in, no database; everything is kept on your device.");
  document.getElementById("lang").textContent=lang==="ar"?"English":"عربي";
  document.getElementById("reset").textContent=L("إعادة البيانات","Reset data");
  document.getElementById("nav").innerHTML=TABS.map(([k,v])=>`<button data-t="${k}" class="${tab===k?"on":""}" ${tab===k?'aria-current="page"':""}>${v}</button>`).join("");
@@ -91,6 +88,17 @@ home(){const b=S.mo,s=S.so,p=S.po;const days=[12,18,9,22,15,28,20];const mx=Math
  <div class="card kpi"><span class="muted">${L("مستلم من "+p.no,"Received of "+p.no)}</span><b>${p.received} / ${p.ordered}</b></div></div>
  <div class="card"><h2>${L("الإنتاج آخر 7 أيام (مثال)","Output, last 7 days (sample)")}</h2><div class="row" style="align-items:end;height:120px" role="img" aria-label="${L("رسم أعمدة للإنتاج","Bar chart of output")}">${days.map(d=>`<div style="flex:1"><div class="bar" style="height:${d/mx*100}px"></div></div>`).join("")}</div></div>
  <div class="card"><h2>${L("جرّب هالسلسلة","Try this chain")}</h2><ol><li>${L("استلام خيط على أمر الشراء (استلام)","Receive yarn on the purchase order (Receive)")}</li><li>${L("صرف الخيط على أمر الإنتاج وتسجيل السجاجيد الجاهزة (أرضية المصنع)","Issue yarn to the production order and record finished rugs (Shop floor)")}</li><li>${L("تسليم السجاد للزبون (تسليم للزبون)","Deliver the rugs to the customer (Deliver)")}</li><li>${L("شوف مسيرة السجادة من المورد للزبون (التتبع)","See the rug's life from supplier to customer (Trace)")}</li></ol></div>`;},
+catalog(){const Q={wilton:L("ويلتون","Wilton"),shaggy:L("شاغي","Shaggy"),classic:L("كلاسيك","Classic")};const C={red:L("أحمر","Red"),blue:L("أزرق","Blue"),beige:L("بيج","Beige"),grey:L("رمادي","Grey")};
+ const mine=Object.entries(S.items).filter(([,i])=>i.area);
+ return `<div class="card"><h2>${L("إدخال سجاد جديد","Add new carpets")}</h2><form data-form="catalog" class="grid">
+ <label>${L("النوع (الجودة)","Type (quality)")}<br><select id="cq">${Object.entries(Q).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+ <label>${L("اللون","Colour")}<br><select id="cc">${Object.entries(C).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+ <label>${L("الشكل","Shape")}<br><select id="cs"><option value="rect">${L("مستطيل","Rectangle")}</option><option value="round">${L("دائري","Round")}</option></select></label>
+ <label>${L("العرض (سم)","Width (cm)")}<br><input id="cw" type="number" min="10" value="200" dir="ltr"></label>
+ <label>${L("الطول (سم) — بيتجاهل للدائري","Length (cm) — ignored for round")}<br><input id="cl" type="number" min="10" value="300" dir="ltr"></label>
+ <label>${L("عدد القطع","Pieces")}<br><input id="cn" type="number" min="1" max="50" value="5" dir="ltr"></label>
+ <div style="align-self:end"><button class="primary">${L("أضف للمخزون","Add to stock")}</button></div></form>${M()}</div>
+ <div class="card"><h2>${L("السجاد اللي أدخلته","Carpets you added")}</h2>${mine.length?`<table><thead><tr><th>${L("الكود","Code")}</th><th>${L("النوع","Type")}</th><th>${L("المقاس","Size")}</th><th>${L("م² للقطعة","m² each")}</th><th>${L("القطع","Pieces")}</th><th>${L("المجموع م²","Total m²")}</th></tr></thead><tbody>${mine.map(([c,i])=>{const n=stockOf(c);return `<tr><td><code>${c}</code></td><td>${esc(i[lang])}</td><td dir="ltr">${i.size}</td><td>${i.area.toFixed(2)}</td><td>${n}</td><td>${(n*i.area).toFixed(2)}</td></tr>`}).join("")}</tbody></table>`:`<p class="muted">${L("ما أدخلت سجاد بعد.","You have not added any carpets yet.")}</p>`}</div>`;},
 stock(){return `<div class="card"><h2>${L("الأصناف","Items")}</h2><table><thead><tr><th>${L("الكود","Code")}</th><th>${L("الاسم","Name")}</th><th>${L("المتوفر","On hand")}</th></tr></thead><tbody>${Object.keys(S.items).map(c=>`<tr><td><code>${c}</code></td><td>${esc(nm(c))}</td><td>${stockOf(c)} ${S.items[c].uom}</td></tr>`).join("")}</tbody></table></div>
  <div class="card"><h2>${L("اللوطات (دفعات وقطع)","Lots (batches and pieces)")}</h2><table><thead><tr><th>${L("اللوط","Lot")}</th><th>${L("الصنف","Item")}</th><th>${L("المكان","Place")}</th><th>${L("الكمية","Qty")}</th><th>${L("الحالة","State")}</th></tr></thead><tbody>${Object.entries(S.lots).filter(([,l])=>l.qty>0||true).map(([id,l])=>`<tr><td><code>${id}</code></td><td>${esc(nm(l.item))}</td><td><code>${l.place}</code></td><td>${l.qty}</td><td>${stateBadge(l)}</td></tr>`).join("")}</tbody></table></div>`;},
 lookup(){const r=lookupResult;return `<div class="card"><h2>${L("مسح أي كود","Scan any code")}</h2>${scanBox("YARN-RED").replace(/<input id="qty"[^>]*>/,"")}<p class="muted">${chips(["YARN-RED","LOT-YR-001","LOT-YB-001","A-01","PO-0001","MO-0001","SO-0001","NOPE-123"])}</p>${M()}${r||""}</div>`;},
@@ -137,6 +145,14 @@ function act(kind,raw,q){msg=null;const r=resolve(raw);
 }
 const origAct=act;
 act=function(kind,raw,q){
+ if(kind==="catalog"){const g=i=>document.getElementById(i).value;const w=+g("cw"),l=+g("cl"),n=Math.round(+g("cn"));const round=g("cs")==="round";
+  if(!(w>=10)||(!round&&!(l>=10))||!(n>=1)||n>50){flash(false,L("اكتب مقاس وعدد صحيح (حتى 50 قطعة).","Enter a valid size and count (up to 50 pieces)."));return;}
+  const area=round?Math.PI*(w/200)**2:w*l/10000;const size=round?`Ø${w}`:`${w}×${l}`;
+  const qn={wilton:["ويلتون","Wilton"],shaggy:["شاغي","Shaggy"],classic:["كلاسيك","Classic"]}[g("cq")],cn_={red:["أحمر","Red"],blue:["أزرق","Blue"],beige:["بيج","Beige"],grey:["رمادي","Grey"]}[g("cc")];
+  const code=`RUG-${g("cq").toUpperCase()}-${g("cc").toUpperCase()}-${size.replace("×","X").replace("Ø","R")}`;
+  S.items[code]=S.items[code]||{ar:`سجادة ${qn[0]} ${cn_[0]} ${size}`,en:`${qn[1]} rug, ${cn_[1]}, ${size}`,uom:"pc",area,size};
+  for(let i=0;i<n;i++){const id="LOT-RUG-"+String(++S.seq.rug).padStart(4,"0");S.lots[id]={item:code,place:"B-01",qty:1,state:"available",expires:"2099-01-01",supplier:"—",ev:[{t:"received",d:today(),ref:"OB-"+String(S.seq.rug).padStart(4,"0"),q:1,extra:L("رصيد افتتاحي","Opening stock")}]};}
+  save();flash(true,L(`انضافت ${n} قطعة (${(n*area).toFixed(2)} م²) بالكود ${code}.`,`Added ${n} pieces (${(n*area).toFixed(2)} m²) as ${code}.`));return;}
  if(kind==="receive"){const r=resolve(raw);const confirm=!raw.trim();
   if(confirm){if(!recv.mat||!recv.place){flash(false,L("امسح المادة والمكان أول.","Scan the material and the place first."));return;}
    if(!(q>0)){flash(false,L("اكتب كمية صحيحة.","Enter a valid quantity."));return;}
